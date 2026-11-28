@@ -322,7 +322,7 @@ const META={
 };
 const cry=(k,amount,invested)=>{const m=META[k];return{type:'crypto',coingeckoId:m.id,name:m.name,symbol:m.sym,icon:m.icon,color:m.color,amount,invested}};
 
-const FIXED_QTY={btc:0.25058,eth:1.20546011,sol:12.1602};
+const FIXED_QTY={btc:0.25058,eth:1.20572311,sol:12.1711};
 const FIXED_INV={btc:17024.09,eth:2968.77,sol:1436.58};
 const SEED={btc:cry('btc',FIXED_QTY.btc,FIXED_INV.btc),eth:cry('eth',FIXED_QTY.eth,FIXED_INV.eth),sol:cry('sol',FIXED_QTY.sol,FIXED_INV.sol)};
 let assets=load('portfolio_assets_v2',null);
