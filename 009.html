@@ -292,7 +292,7 @@ body::before{display:none}
 <script>
 const $=id=>document.getElementById(id);
 const nf={minimumFractionDigits:2,maximumFractionDigits:2};
-const fmt=n=>(n||0).toLocaleString('es-ES',nf)+' €';
+const fmt=n=>(n||0).toLocaleString('es-ES',nf)+'\u00a0€';
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return(v!==null&&v!==undefined)?v:d}catch(e){return d}};
 const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const show=id=>$(id).classList.remove('h'),hide=id=>$(id).classList.add('h');
@@ -322,7 +322,7 @@ const META={
 };
 const cry=(k,amount,invested)=>{const m=META[k];return{type:'crypto',coingeckoId:m.id,name:m.name,symbol:m.sym,icon:m.icon,color:m.color,amount,invested}};
 
-const FIXED_QTY={btc:0.25058,eth:1.20572311,sol:12.1711};
+const FIXED_QTY={btc:0.25058,eth:1.20546011,sol:12.1602};
 const FIXED_INV={btc:17024.09,eth:2968.77,sol:1436.58};
 const SEED={btc:cry('btc',FIXED_QTY.btc,FIXED_INV.btc),eth:cry('eth',FIXED_QTY.eth,FIXED_INV.eth),sol:cry('sol',FIXED_QTY.sol,FIXED_INV.sol)};
 let assets=load('portfolio_assets_v2',null);
@@ -427,7 +427,7 @@ const HISTORIAL_ANUAL = {
 function openYearDetail(y){
   $('yr-modal-title').textContent = `Detalle del año ${y}`;
   const b = $('yr-modal-body');
-
+  
   if(y === '2025'){
     const d = HISTORIAL_ANUAL['2025'];
     let html = `<div class="box"><span class="dim">Rendimiento cerrado ${y}:</span> <b class="dn" style="font-size:1.1rem">${d.perf}%</b></div>`;
@@ -472,7 +472,7 @@ function updateAnnual(t,i){
  const FIX=load('portfolio_yearfix_v1',{}),okS=fullSer&&fullSer.length>1,data=years.map(y=>{let v=+yearPerf(String(y)).toFixed(2);if(y<y1){if(okS){FIX[y]=v;save('portfolio_yearfix_v1',FIX)}else if(FIX[y]!=null)v=FIX[y]}return v}),cagr=xirr()??0;
  $('ann').textContent=(cagr>=0?'+':'')+cagr.toFixed(2)+'%';$('ann').style.color=cagr>=0?'#22d68a':'#ff5a5a';
  const lim=Math.max(50,Math.ceil(Math.max(...data.map(Math.abs))/25)*25),bg=data.map(v=>v>=0?'rgba(34,214,138,.85)':'rgba(255,90,90,.85)');
-
+ 
  const btnBox = $('yr-buttons');
  btnBox.innerHTML = years.map(y => `<button class="yr-btn" onclick="openYearDetail('${y}')">${y}</button>`).join('');
 
@@ -499,7 +499,9 @@ updateLiveDateTime();
 function updateATH(t){
  if(!(t>0)||!livePx)return;
  const box=$('ath-box');let b=null;
- (fullSer||[]).forEach(p=>{if(!b||p.v>b.v)b={v:p.v,d:p.d}});
+ const S4=athData?ledgerSeries(framesFrom(athData),144e5,t):null;
+ [...(S4||fullSer||[]),...sparkM].forEach(p=>{if(!b||p.v>b.v)b={v:p.v,d:p.d}});
+ if(b){const sig=JSON.stringify([LHOLD,LINV]),o=load('portfolio_ath_v1',null);if(o&&o.sig===sig&&o.v>b.v)b={v:o.v,d:o.d};else save('portfolio_ath_v1',{sig,v:b.v,d:b.d})}
  if(!b){box.innerHTML='';return}
  const ds=new Date(b.d).toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'2-digit'});
  box.innerHTML=`<div class="athl" style="white-space:nowrap">⛏ Máximo Histórico <span class="athv">${fmt(b.v)}</span> <span class="athd">${ds}</span></div>`;
@@ -508,8 +510,8 @@ function updateATH(t){
  for(const [ic,zs] of [[true,[.95,.88,.82,.78]],[false,[.95,.88,.82,.78,.74,.7,.66]]]){el.innerHTML=html(ic);for(const z of zs){el.style.fontSize=z+'rem';if(el.scrollWidth<=box.clientWidth-1){fit=true;break}}if(fit)break}
  if(!fit){el.classList.remove('one');el.style.fontSize='.85rem';el.innerHTML=`⛏ Máximo Histórico <span class="athv">${fmt(b.v)}</span>`;el.insertAdjacentHTML('afterend',`<div class="dim" style="font-size:.85rem">${ds}</div>`)}}
 
-const L0=Date.UTC(2025,7,16);
-const LEDGER={
+const L0=Date.UTC(2025,7,16);   
+const LEDGER={ 
  btc:[
   ['2025-08-17',0.00097,100.00],['2025-08-19',0.00103,100.00],['2025-09-01',0.00109,100.00],
   ['2025-09-25',0.00212,200.00],['2025-10-01',0.00031,8.43],['2025-10-16',0.00116,109.60],
@@ -542,6 +544,12 @@ const LHOLD={...FIXED_QTY},LINV={...FIXED_INV};
 const RANGES={'1D':{iv:'15m',n:96,step:9e5},'1S':{iv:'1h',n:168,step:36e5},'1M':{iv:'4h',n:180,step:144e5},'6M':{days:183},'1A':{days:365},'TODO':{days:0}};
 let rng=localStorage.getItem('portfolio_range_v1');if(!RANGES[rng])rng='TODO';
 let daily=null,dailyAt=0,sparkM=[],fullSer=[],sparkStep=864e5,lastT=0,sparkIdx=null,spark2=null;const intra={},intraAt={};const DSYM={bitcoin:'BTCEUR',ethereum:'ETHEUR',solana:'SOLEUR'};
+let athData=null,athAt=0;
+async function loadAth(){
+ if(athData&&Date.now()-athAt<6e5)return;
+ try{const ids=[...new Set(Object.values(assets).filter(a=>a.type==='crypto'&&DSYM[a.coingeckoId]).map(a=>a.coingeckoId))],o={};
+  await Promise.all(ids.map(async id=>{try{let st=L0;for(let n=0;n<10;n++){const res=await fetch(`https://api.binance.com/api/v3/klines?symbol=${DSYM[id]}&interval=4h&startTime=${st}&limit=1000`);if(!res.ok)break;const d=await res.json();if(!Array.isArray(d)||!d.length)break;d.forEach(k=>{(o[k[0]]=o[k[0]]||{})[id]=+k[4]});if(d.length<1000)break;st=d[d.length-1][0]+1}}catch(e){}}));
+  if(Object.keys(o).length){athData=o;athAt=Date.now()}}catch(e){}}
 async function loadDaily(){
  if(Date.now()-dailyAt<6e5)return;dailyAt=Date.now();
  try{const need=[...new Set(Object.values(assets).filter(a=>a.type==='crypto'&&DSYM[a.coingeckoId]).map(a=>a.coingeckoId))],o={};
@@ -572,7 +580,7 @@ function currentFrames(){
  const c=RANGES[rng];
  if(c.iv)return intra[rng]?{frames:framesFrom(intra[rng]),step:c.step}:null;
  if(!daily)return null;let fr=framesFrom(daily);if(c.days)fr=fr.slice(-c.days);return{frames:fr,step:864e5}}
-function xirr(){
+function xirr(){ 
  const cf=[];Object.keys(assets).forEach(k=>resolveBase(k).forEach(x=>{if(x.e)cf.push([x.t,-x.e])}));
  const V=Object.keys(assets).reduce((s,k)=>s+val(k),0);if(!cf.length||!(V>0))return null;cf.push([Date.now(),V]);
  const t0=Math.min(...cf.map(c=>c[0])),f=r=>cf.reduce((s,[t,a])=>s+a/Math.pow(1+r,(t-t0)/315576e5),0);
@@ -590,7 +598,7 @@ function ledgerSeries(frames,step,t){
  const n=out.length-1;out[n].v=t;out[n].inv=Object.values(assets).reduce((s,a)=>s+a.invested,0);
   return out}
 function updateSpark(t){
- if(!(t>0)||!livePx)return;lastT=t;drawSpark(t);loadDaily().then(()=>drawSpark(lastT));loadIntra(rng).then(()=>drawSpark(lastT))}
+ if(!(t>0)||!livePx)return;lastT=t;drawSpark(t);loadAth().then(()=>updateATH(lastT));loadDaily().then(()=>drawSpark(lastT));loadIntra(rng).then(()=>drawSpark(lastT))}
 function setRange(r){
  rng=r;localStorage.setItem('portfolio_range_v1',r);sparkIdx=null;
  document.querySelectorAll('#rng button').forEach(b=>b.classList.toggle('on',b.dataset.r===r));
@@ -606,7 +614,7 @@ function showRead(i){
 function drawSpark(t){
  if(!(t>0)||!livePx)return;
  const full=daily?ledgerSeries(framesFrom(daily),864e5,t):null;fullSer=full||[];
- if(full)updateAnnual(t,inv());
+ if(full)updateAnnual(t,inv());   
  const cf=currentFrames(),ser=cf?ledgerSeries(cf.frames,cf.step,t):null;sparkM=ser||[];sparkStep=cf?cf.step:864e5;
  const labels=sparkM.map(p=>p.d),data=sparkM.map(p=>p.v);
  if(!window.Chart){updateATH(t);return}
@@ -647,7 +655,7 @@ async function fear(){
   $('gn').style.transform=`translateX(-50%) rotate(${v/100*180-90}deg)`;{const fs=$('fear-value').closest('section');fs.dataset.back=moodRGB(v);applyTint(fs)}}catch(e){}
 }
 const cmp=n=>{const f=(x,d)=>x.toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d});return n>=1e12?f(n/1e12,3)+' Bill. €':n>=1e9?f(n/1e9,2)+' MM €':f(n/1e6,2)+' M €'};
-const GOLD_T=220700;
+const GOLD_T=220700; 
 async function goldEur(){
  try{const res=await fetch('https://api.binance.com/api/v3/ticker/price?symbols='+encodeURIComponent('["PAXGUSDT","EURUSDT"]'));if(res.ok){const d=await res.json(),g=+d.find(x=>x.symbol==='PAXGUSDT').price,e=+d.find(x=>x.symbol==='EURUSDT').price;if(g&&e)return g/e}}catch(e){}
  try{const res=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=pax-gold&vs_currencies=eur');if(res.ok){const d=await res.json();return d['pax-gold'].eur}}catch(e){return null}}
@@ -691,7 +699,7 @@ function submitAdd(){
  else{const m=META[k];assets[k]=m.t==='c'?cry(k,q,v):{type:'manual',name:m.name,icon:m.icon,color:m.color,amount:q,invested:v,currentValue:v}}
  sv();$('add-qty').value=$('add-inv').value='';hide('m-add');updateAll();
 }
-function cardFront(k){
+function cardFront(k){ 
  const a=assets[k],v=val(k),p=a.invested?(v-a.invested)/a.invested*100:0,wm=svgLogo(k)?`<span class="wm">${svgLogo(k)}</span>`:'';
  return `${wm}<div class="fx"><span class="ic" style="background:none">${logo(k,a)}</span><div><b style="color:${a.color}">${a.name}</b><div class="dim" style="color:${a.color};opacity:0.85">${qtyL(a)}</div></div></div><div><b class="d" style="color:${a.color}">${fmt(v)}</b><div class="${p>=0?'up':'dn'}">${p>=0?'+':''}${p.toFixed(2)}%</div></div>`}
 function openManage(){
@@ -717,12 +725,12 @@ async function tipBlockchair(){
 let getting=false,tipOk=false,hvTarget=0,blkMs=6e5;const HALV_BLOCK=1050000;
 function setHv(){if(tipOk)hvTarget=Date.now()+Math.max(HALV_BLOCK-tip.height,0)*blkMs}
 async function loadAvg(){try{const r=await withTO(fetch('https://mempool.space/api/v1/difficulty-adjustment').then(x=>x.json()),TIP_TO),m=+r.timeAvg;if(m>48e4&&m<72e4){blkMs=m;setHv()}}catch(e){}}
-async function getTip(){
+async function getTip(){ 
  if(getting)return;getting=true;
  try{const t=await Promise.any([tipFrom('https://mempool.space/api'),tipFrom('https://blockstream.info/api'),tipBlockchair()]);
   if(!tip||t.height>tip.height||(t.height===tip.height&&t.hash!==tip.hash)){const first=!tip;tip=t;tipOk=true;setHv();loadAvg();showTip(!first)}}
  catch(e){showTip(false)}
- finally{getting=false}
+ finally{getting=false}   
 }
 function supplyAt(h){let s=0,sub=5e9,left=h+1;while(left>0&&sub>0){const n=Math.min(left,210000);s+=n*sub;left-=n;sub=Math.floor(sub/2)}return s/1e8}
 let realSup=null,supAt=0;
