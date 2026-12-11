@@ -817,7 +817,7 @@ const CLAVES_FIJAS={
 /* Activos que se pueden leer en vivo y qué se lee de cada clave */
 const LIVE={
  btc:{ph:'URL del Worker de Kraken y/o bc1…',help:'BTC en Kraken (con la URL de tu Worker) y/o en direcciones bc1… (mempool.space). Varias separadas por comas.'},
- eth:{ph:'0x…',help:'ETH, WETH y ETH depositado en Aave (con sus intereses) en Ethereum, Base, Arbitrum y Optimism, todo sumado.'},
+ eth:{ph:'0x…',help:'ETH y WETH de la wallet + ETH depositado en Aave (V4 y V3, con sus intereses), todo sumado.'},
  sol:{ph:'Clave pública de Solana',help:'SOL libre + SOL en staking nativo de esas wallets (no cuenta SOL dentro de pools). Varias separadas por comas.'},
  usdc_sol:{ph:'Clave pública de Solana',help:'USDC en Solana de esa wallet.'},
  aave:{ph:'0x…',help:'AAVE en Ethereum.'}
@@ -856,6 +856,19 @@ const splBal=async(a,mint)=>{const r=await rpc(SOLR,'getTokenAccountsByOwner',[a
 const AAVE_API='https://api.v3.aave.com/graphql';
 let aaveMk=null;
 async function gql(q,v){const r=await T(fetch(AAVE_API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query:q,variables:v||{}})}),12000);const j=await r.json();if(!r.ok||j.errors||!j.data)throw Error('aave');return j.data}
+/* Aave V4 (Hub & Spoke: «Main Market · Core Hub»…): se pregunta a su API oficial por los depósitos de ETH/WETH de la wallet */
+const AAVE4='https://api.v4.aave.com/graphql';
+async function aaveV4Eth(user,D){
+ if(!/^0x[0-9a-fA-F]{40}$/.test(user))throw Error('addr');
+ let tot=0,ok=false,err='';
+ for(const sym of ['WETH','ETH']){
+  try{const r=await T(fetch(AAVE4,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query:'query{userSupplies(request:{query:{userSymbol:{user:"'+user+'",symbol:"'+sym+'",chainIds:[1]}}}){balance{amount{value}}}}'})}),12000);
+   const j=await r.json();if(j.errors||!j.data){err=(j.errors&&j.errors[0]&&j.errors[0].message||'sin datos').slice(0,90);continue}
+   ok=true;const v=(j.data.userSupplies||[]).reduce((s,x)=>s+(+(x.balance&&x.balance.amount&&x.balance.amount.value)||0),0);
+   if(v>0){tot+=v;D.push('Ethereum: '+nq(v)+' ETH en Aave V4');break}}
+  catch(e){err=String(e.message||e).slice(0,60)}}
+ if(!ok)D.push('Aave V4 sin respuesta'+(err?': '+err:''));
+ return tot}
 async function ethUsd(){try{const r=await T(fetch('https://api.binance.com/api/v3/ticker/price?symbol=ETHUSDT'));const d=await r.json();return +d.price||0}catch(e){return 0}}
 async function aaveEth(user,D){
  if(!aaveMk){const c=await gql('query{chains{chainId}}');
@@ -882,6 +895,7 @@ const READ={
   D.push(a.slice(0,6)+'…: '+nq(q)+' BTC');return q},
  eth:async(a,D)=>{let s=0;const d='0x70a08231'+a.slice(2).toLowerCase().padStart(64,'0'),done=EVM.map(()=>new Set());
   /* 1) Depósitos en Aave desde la API oficial de Aave: todas las redes y mercados */
+  try{s+=await aaveV4Eth(a,D)}catch(e){D.push('Aave V4: error')}
   let api=null,apiOk=false;try{api=await aaveEth(a,D);apiOk=true}catch(e){}
   if(api){api.forEach(x=>{s+=x.v;D.push(x.chain+': '+nq(x.v)+(x.sym==='WETH'||x.sym==='ETH'?' ETH':' ETH en '+x.sym)+' en Aave ('+x.market+')')})}
   if(api&&!api.length)api=null; /* si la API no ve ETH, se busca también token a token */
@@ -895,7 +909,7 @@ const READ={
     let raw;try{raw=BigInt(x.value||'0')}catch(e){continue}if(raw<=0n)continue;
     if(/^(wa|stk)/.test(sym)&&ix>=0)raw=await unwrap(EVM[ix],ad,raw);
     const v=Number(raw)/10**(+t.decimals||18);s+=v;D.push(n+': '+nq(v)+' '+sym+(sym==='WETH'?'':/^stk/.test(sym)?' (staking Aave)':' (Aave)'))}}catch(e){}}));
-  D.push((apiOk?'API de Aave: respondió':'API de Aave sin respuesta: Aave buscado solo en las redes de arriba')+' · exploradores '+bok+'/'+BSCOUT.length);
+  D.push((apiOk?'Aave V3: respondió':'Aave V3 sin respuesta')+' · exploradores '+bok+'/'+BSCOUT.length);
   return s},
  /* SOL libre + SOL en staking nativo (cuentas de stake cuya autoridad de retiro es esta wallet) */
  sol:async(a,D)=>{const own=(await rpc(SOLR,'getBalance',[a])).value/1e9;let stk;
