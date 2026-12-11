@@ -143,7 +143,8 @@ setTimeout(()=>{if(!st&&!dp&&!ios)inst.hidden=false},3000);
 const W={sol:'7ZeR8DKhdDDXsYHk5oBWPvf9edAzF6cvaJBmuJsry9Uw',evm:'0xFB6db00f8Dc3909C11aE836e7D8d249869d4a154',thor:'thor15te48306vf9l354lpd2me70tezeep7aee6zg25'};
 const LOGO='https://kosmarafi.github.io/chains/';
 const SOLR=['https://solana-rpc.publicnode.com','https://api.mainnet-beta.solana.com'];
-const THORN=['https://thornode.ninerealms.com','https://thornode.thorchain.liquify.com'];
+const THORN=['https://thornode.ninerealms.com','https://thornode.thorswap.net','https://api.thorchain.liquify.com/thornode','https://thornode.thorchain.liquify.com'];
+const MIDG=['https://midgard.ninerealms.com','https://midgard.thorswap.net','https://api.thorchain.liquify.com/midgard'];
 const CH=[
  {n:'Ethereum',lg:'ethereum',nat:'ETH',nk:'coingecko:ethereum',ll:'ethereum',rpc:['https://ethereum-rpc.publicnode.com','https://1rpc.io/eth'],bs:'https://eth.blockscout.com',ex:'https://etherscan.io'},
  {n:'BNB Chain',lg:'bsc',nat:'BNB',nk:'coingecko:binancecoin',ll:'bsc',rpc:['https://bsc-rpc.publicnode.com','https://1rpc.io/bnb'],ex:'https://bscscan.com',tk:[['0x55d398326f99059fF775485246999027B3197955',18,'USDT'],['0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d',18,'USDC'],['0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c',18,'WBNB'],['0x2170Ed0880ac9A755fd29B2688956BD959F933F8',18,'ETH'],['0x7130d2A12B9BCbFAe4f2634d864A1Ee1Ce3Ead9c',18,'BTCB']]},
@@ -217,8 +218,15 @@ async function loadEvm(){const r=await Promise.all(CH.map(c=>loadChain(c).catch(
 
 /* ---- THORChain ---- */
 async function loadThor(){
- const d=await getJ(THORN.map(b=>b+'/cosmos/bank/v1beta1/balances/'+W.thor));
- return (d.balances||[]).filter(b=>+b.amount>0).map(b=>{const rune=b.denom==='rune';return{id:'thor:'+b.denom,w:'thor',sym:rune?'RUNE':b.denom.toUpperCase(),chain:'THORChain',amt:+b.amount/1e8,key:rune?'coingecko:thorchain':'',known:rune}})}
+ const mk=(denom,amt)=>{const rune=/^(rune|THOR\.RUNE)$/i.test(denom);return{id:'thor:'+(rune?'rune':denom.toLowerCase()),w:'thor',sym:rune?'RUNE':denom.toUpperCase(),chain:'THORChain',amt:+amt/1e8,key:rune?'coingecko:thorchain':'',known:rune}};
+ /* 1) THORNode (saldo exacto) */
+ for(const b of THORN){try{const r=await TO(fetch(b+'/cosmos/bank/v1beta1/balances/'+W.thor));if(!r.ok)continue;const d=await r.json();
+  if(!Array.isArray(d.balances))continue;return d.balances.filter(x=>+x.amount>0).map(x=>mk(x.denom,x.amount))}catch(e){}}
+ /* 2) Midgard (respaldo). Una dirección que aún no ha recibido nada responde 404: saldo 0 */
+ for(const b of MIDG){try{const r=await TO(fetch(b+'/v2/balance/'+W.thor));
+  if(r.status===404||r.status===400)return[];if(!r.ok)continue;const d=await r.json();
+  return(d.coins||[]).filter(x=>+x.amount>0).map(x=>mk(x.asset,x.amount))}catch(e){}}
+ throw Error('thor')}
 
 /* ---- movimientos ---- */
 let TX=ld('kc_tx',{});
