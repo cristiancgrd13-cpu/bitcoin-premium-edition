@@ -5,6 +5,11 @@
 <meta name="theme-color" content="#09090b">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cobros"><meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="./cobros/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="./cobros/favicon-32.png">
+<link rel="apple-touch-icon" href="./cobros/apple-touch-icon.png">
+<meta name="application-name" content="Cobros">
+<script>if("serviceWorker" in navigator&&location.protocol==="https:")window.addEventListener("load",function(){navigator.serviceWorker.register("./sw-cobros.js",{scope:"./021.html"}).catch(function(){})});</script>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
 /* Panel de cobros de Kosmara: mismo estilo que Mi cartera (negro, monoespaciada, bloques con degradado). Solo lectura de direcciones públicas. */
@@ -35,7 +40,7 @@ a{color:rgb(var(--tc));text-decoration:none}
 .live.off i{background:#ff5a5a;box-shadow:0 0 10px #ff5a5a}
 @keyframes pl{50%{opacity:.35}}
 </style>
-<header class="all hd"><h1><b>Kosmara</b> · cobros</h1><div style="display:flex;gap:.6rem;align-items:center"><span id="live" class="live"><i></i><span id="ago">cargando…</span></span><button class="btn" id="rf">Actualizar</button></div></header>
+<header class="all hd"><h1><img src="./cobros/icon-192.png" alt="" style="width:30px;height:30px;border-radius:8px;vertical-align:-6px;margin-right:.45rem"><b>Kosmara</b> · cobros</h1><div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap"><button class="btn" id="inst" hidden>Instalar app</button><span id="live" class="live"><i></i><span id="ago">cargando…</span></span><button class="btn" id="rf">Actualizar</button></div></header>
 
 <style>
 .hero{--tc:34,211,238;min-height:300px;display:flex;flex-direction:column}
@@ -105,6 +110,34 @@ a{color:rgb(var(--tc));text-decoration:none}
 </section>
 </main>
 
+<style>
+#ib{position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:20;display:flex;align-items:center;gap:.8rem;padding:.8rem .9rem;background:#0f0f12;border:1px solid rgba(34,211,238,.45);border-top:2px solid #22d3ee;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6);max-width:520px;margin:auto}
+#ib[hidden]{display:none}
+#ib img{width:44px;height:44px;border-radius:10px;flex:none}
+#ib .t{flex:1;min-width:0;font-size:.8rem}#ib .t b{display:block;font-size:.9rem}
+#ib .x{background:none;border:0;color:#8a8a93;font-size:1.4rem;cursor:pointer;padding:0 .3rem;min-height:36px}
+#ib .btn{background:#22d3ee;color:#000;border:0;font-weight:800}
+</style>
+<div id="ib" hidden><img src="./cobros/icon-192.png" alt=""><div class="t"><b>Instalar «Cobros» como app</b><span id="ibt" class="dim">Ábrela desde el móvil como Mi cartera.</span></div><button class="btn" id="ibb">Instalar</button><button class="x" id="ibx" aria-label="Cerrar">×</button></div>
+
+<script>
+{
+/* Instalar como app: Android/PC con el aviso del navegador; iPhone con «Compartir → Añadir a pantalla de inicio» */
+let dp=null;const st=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),ib=document.getElementById('ib'),inst=document.getElementById('inst');
+const off=()=>{try{return localStorage.getItem('kc_inst_off')==='1'}catch(e){return false}};
+function show(){if(st)return;inst.hidden=false;if(!off())ib.hidden=false}
+async function go(){
+ if(dp){dp.prompt();const r=await dp.userChoice;dp=null;if(r.outcome==='accepted'){ib.hidden=true;inst.hidden=true}return}
+ document.getElementById('ibt').textContent=ios?'En Safari: botón Compartir (cuadrado con flecha) → «Añadir a pantalla de inicio».':'Menú del navegador (⋮) → «Instalar app» o «Añadir a pantalla de inicio».';ib.hidden=false}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;show()});
+addEventListener('appinstalled',()=>{ib.hidden=true;inst.hidden=true});
+inst.onclick=go;document.getElementById('ibb').onclick=go;
+document.getElementById('ibx').onclick=()=>{ib.hidden=true;try{localStorage.setItem('kc_inst_off','1')}catch(e){}};
+if(!st&&ios)show();
+setTimeout(()=>{if(!st&&!dp&&!ios)inst.hidden=false},3000);
+}
+</script>
 <script>
 {
 const W={sol:'7ZeR8DKhdDDXsYHk5oBWPvf9edAzF6cvaJBmuJsry9Uw',evm:'0xFB6db00f8Dc3909C11aE836e7D8d249869d4a154',thor:'thor15te48306vf9l354lpd2me70tezeep7aee6zg25'};
