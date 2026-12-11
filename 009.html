@@ -827,8 +827,13 @@ const lkOwn=()=>{try{return JSON.parse(localStorage.getItem(KEYS_LS))||{}}catch(
 const lk=()=>Object.assign({},CLAVES_FIJAS,lkOwn());
 const lkSave=o=>{try{localStorage.setItem(KEYS_LS,JSON.stringify(o))}catch(e){}};
 const T=(p,ms=9000)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(Error('timeout')),ms))]);
-const SOLR=['https://solana-rpc.publicnode.com','https://api.mainnet-beta.solana.com'];
+/* RPC propio de Solana (opcional pero recomendado): crea en dashboard.helius.dev una clave gratis
+   con «Allowed domains» = cristiancgrd13-cpu.github.io y pega aquí la URL completa.
+   Los RPC públicos a veces bloquean la consulta del staking. */
+const SOL_RPC_PROPIO='';
+const SOLR=[SOL_RPC_PROPIO,'https://solana-rpc.publicnode.com','https://api.mainnet-beta.solana.com','https://solana.drpc.org'].filter(Boolean);
 const EVM=[['https://ethereum-rpc.publicnode.com','https://1rpc.io/eth'],['https://base-rpc.publicnode.com','https://mainnet.base.org'],['https://arbitrum-one-rpc.publicnode.com','https://arb1.arbitrum.io/rpc'],['https://optimism-rpc.publicnode.com','https://mainnet.optimism.io']];
+const EVMN=['Ethereum','Base','Arbitrum','Optimism'];
 /* Por red (mismo orden que EVM): WETH y ETH depositado en Aave v3 (aWETH; en Ethereum también el mercado Lido) */
 const ETH_TOK=[
  ['0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2','0x4d5F47FA6A74757f35C14fD3a6Ef8E3C9BC514E8','0xfA1fDbBD71B0aA16162D76914d69cD8CB3Ef92da'],
@@ -836,33 +841,45 @@ const ETH_TOK=[
  ['0x82aF49447D8a07e3bd95BD0d56f35241523fBab1','0xe50fA9b3c56FfB159cB0FCA61F5c9D750e8128c8'],
  ['0x4200000000000000000000000000000000000006','0xe50fA9b3c56FfB159cB0FCA61F5c9D750e8128c8']
 ];
+/* Además se buscan en estas redes (Blockscout) todos los tokens WETH y aWETH de Aave, en cualquier mercado */
+const BSCOUT=[['Ethereum','https://eth.blockscout.com',0],['Base','https://base.blockscout.com',1],['Arbitrum','https://arbitrum.blockscout.com',2],['Optimism','https://optimism.blockscout.com',3],['Polygon','https://polygon.blockscout.com',-1],['Gnosis','https://gnosis.blockscout.com',-1],['Scroll','https://scroll.blockscout.com',-1],['zkSync','https://zksync.blockscout.com',-1],['Unichain','https://unichain.blockscout.com',-1]];
 async function rpc(urls,method,params){for(const u of urls){try{const r=await T(fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})}));if(!r.ok)continue;const j=await r.json();if(!j.error)return j.result}catch(e){}}throw Error('rpc')}
 const big=(h,d)=>Number(BigInt(h||'0x0'))/10**d;
+const nq=n=>(+n).toLocaleString('es-ES',{maximumFractionDigits:6});
 const splBal=async(a,mint)=>{const r=await rpc(SOLR,'getTokenAccountsByOwner',[a,{mint},{encoding:'jsonParsed'}]);return(r.value||[]).reduce((s,x)=>s+(+x.account.data.parsed.info.tokenAmount.uiAmountString||0),0)};
+const STK_LS='portfolio_stake_cache_v1';
+const stkCache=()=>{try{return JSON.parse(localStorage.getItem(STK_LS))||{}}catch(e){return{}}};
 const READ={
- btc:async a=>{
-  if(/^https:\/\//i.test(a)){const r=await T(fetch(a,{cache:'no-store'}));const d=await r.json();if(!r.ok||!d.ok||typeof d.bal!=='object')throw Error();return +(d.bal.BTC||0)}
-  if(/^[xyz]pub/i.test(a)){const r=await T(fetch('https://blockchain.info/balance?cors=true&active='+a));if(!r.ok)throw Error();const d=await r.json();return d[a].final_balance/1e8}
-  const r=await T(fetch('https://mempool.space/api/address/'+a));if(!r.ok)throw Error();const d=await r.json(),c=d.chain_stats,m=d.mempool_stats;
-  return(c.funded_txo_sum-c.spent_txo_sum+m.funded_txo_sum-m.spent_txo_sum)/1e8},
- eth:async a=>{let s=0;const d='0x70a08231'+a.slice(2).toLowerCase().padStart(64,'0');
-  for(let i=0;i<EVM.length;i++){s+=big(await rpc(EVM[i],'eth_getBalance',[a,'latest']),18);
-   for(const t of ETH_TOK[i])s+=big(await rpc(EVM[i],'eth_call',[{to:t,data:d},'latest']),18)}
+ btc:async(a,D)=>{let q;
+  if(/^https:\/\//i.test(a)){const r=await T(fetch(a,{cache:'no-store'}));const d=await r.json();if(!r.ok||!d.ok||typeof d.bal!=='object')throw Error();q=+(d.bal.BTC||0);D.push('Kraken: '+nq(q)+' BTC');return q}
+  if(/^[xyz]pub/i.test(a)){const r=await T(fetch('https://blockchain.info/balance?cors=true&active='+a));if(!r.ok)throw Error();const d=await r.json();q=d[a].final_balance/1e8}
+  else{const r=await T(fetch('https://mempool.space/api/address/'+a));if(!r.ok)throw Error();const d=await r.json(),c=d.chain_stats,m=d.mempool_stats;q=(c.funded_txo_sum-c.spent_txo_sum+m.funded_txo_sum-m.spent_txo_sum)/1e8}
+  D.push(a.slice(0,6)+'…: '+nq(q)+' BTC');return q},
+ eth:async(a,D)=>{let s=0;const d='0x70a08231'+a.slice(2).toLowerCase().padStart(64,'0'),done=EVM.map(()=>new Set());
+  for(let i=0;i<EVM.length;i++){const n=big(await rpc(EVM[i],'eth_getBalance',[a,'latest']),18);s+=n;if(n>0)D.push(EVMN[i]+': '+nq(n)+' ETH');
+   for(const t of ETH_TOK[i]){const v=big(await rpc(EVM[i],'eth_call',[{to:t,data:d},'latest']),18);done[i].add(t.toLowerCase());s+=v;if(v>0)D.push(EVMN[i]+': '+nq(v)+(t===ETH_TOK[i][0]?' WETH':' ETH en Aave'))}}
+  await Promise.all(BSCOUT.map(async([n,b,ix])=>{try{const r=await T(fetch(b+'/api/v2/addresses/'+a+'/token-balances'));if(!r.ok)return;const L=await r.json();
+   (Array.isArray(L)?L:[]).forEach(x=>{const t=x.token||{},ad=(t.address_hash||t.address||'').toLowerCase(),sym=t.symbol||'';
+    if(!(sym==='WETH'||/^a[A-Za-z]*WETH$/.test(sym)))return;if(ix>=0&&done[ix].has(ad))return;
+    const v=Number(x.value||0)/10**(+t.decimals||18);if(v>0){s+=v;D.push(n+': '+nq(v)+' '+sym+(sym==='WETH'?'':' (Aave)'))}})}catch(e){}}));
   return s},
- /* SOL libre + SOL en staking nativo (cuentas de stake cuya autoridad de retiro es esta wallet; si pegas la propia cuenta de stake también vale) */
- sol:async a=>{const own=(await rpc(SOLR,'getBalance',[a])).value;
-  const st=await rpc(SOLR,'getProgramAccounts',['Stake11111111111111111111111111111111111111',{encoding:'base64',dataSlice:{offset:0,length:0},filters:[{memcmp:{offset:44,bytes:a}}]}]);
-  return(own+(st||[]).reduce((s,x)=>s+(x.account.lamports||0),0))/1e9},
- usdc_sol:a=>splBal(a,'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'),
- aave:async a=>big(await rpc(EVM[0],'eth_call',[{to:'0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9',data:'0x70a08231'+a.slice(2).toLowerCase().padStart(64,'0')},'latest']),18)
+ /* SOL libre + SOL en staking nativo (cuentas de stake cuya autoridad de retiro es esta wallet) */
+ sol:async(a,D)=>{const own=(await rpc(SOLR,'getBalance',[a])).value/1e9;let stk;
+  try{const st=await rpc(SOLR,'getProgramAccounts',['Stake11111111111111111111111111111111111111',{encoding:'base64',dataSlice:{offset:0,length:0},filters:[{memcmp:{offset:44,bytes:a}}]}]);
+   stk=(st||[]).reduce((s,x)=>s+(x.account.lamports||0),0)/1e9;const c=stkCache();c[a]=stk;try{localStorage.setItem(STK_LS,JSON.stringify(c))}catch(e){}}
+  catch(e){const c=stkCache();if(c[a]==null)throw Error('stake');stk=c[a];D.push(a.slice(0,5)+'…: staking sin leer, uso el último valor')}
+  D.push(a.slice(0,5)+'…: '+nq(own)+' libre + '+nq(stk)+' en staking');return own+stk},
+ usdc_sol:async(a,D)=>{const q=await splBal(a,'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');D.push(a.slice(0,5)+'…: '+nq(q)+' USDC');return q},
+ aave:async(a,D)=>{const q=big(await rpc(EVM[0],'eth_call',[{to:'0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9',data:'0x70a08231'+a.slice(2).toLowerCase().padStart(64,'0')},'latest']),18);D.push('Ethereum: '+nq(q)+' AAVE');return q}
 };
 const state={};
-async function readKey(k,list){let s=0;for(const a of list.split(',').map(x=>x.trim()).filter(Boolean))s+=await READ[k](a);return s}
+/* Suma todas las claves del activo. Si una falla, no se actualiza nada (para no mostrar un total a medias). */
+async function readKey(k,list,D=[]){let s=0;for(const a of list.split(',').map(x=>x.trim()).filter(Boolean))s+=await READ[k](a,D);return s}
 async function pullLive(){
  const K=lk();let ch=false;
  await Promise.all(Object.keys(K).map(async k=>{
   if(!assets[k]||!READ[k]||!K[k])return;
-  try{const q=+(await readKey(k,K[k])).toFixed(8);state[k]={ok:true,q,t:Date.now()};
+  try{const D=[],q=+(await readKey(k,K[k],D)).toFixed(8);state[k]={ok:true,q,D,t:Date.now()};
    if(assets[k].amount!==q){assets[k].amount=q;ch=true}
    if(k in LHOLD)LHOLD[k]=q}
   catch(e){state[k]={ok:false,t:Date.now()}}}));
@@ -879,12 +896,14 @@ function fillBox(k){
  const s=state[k],st=$('live-st');
  st.className='dim'+(s?(s.ok?' ok':' ko'):'');
  st.textContent=!K[k]?'Sin clave: la cantidad la pones tú a mano.':s?(s.ok?`Leído en vivo: ${s.q} · se actualiza cada minuto`:'No se pudo leer ahora; se reintenta cada minuto.'):'Leyendo…';
+ if(s&&s.ok&&s.D&&s.D.length)st.insertAdjacentHTML('beforeend','<br>'+s.D.map(x=>'· '+x.replace(/[&<>"']/g,'')).join('<br>'));
+ if(s&&!s.ok&&k==='sol')st.insertAdjacentHTML('beforeend','<br>Los RPC públicos están bloqueando la consulta del staking: pon tu URL de Helius en SOL_RPC_PROPIO.');
  qb.querySelector('b').textContent=K[k]?'Actualizar cantidad (la clave la sobrescribe)':'Actualizar cantidad'}
 const _om=openMod;openMod=function(k){_om(k);fillBox(k)};
 $('live-save').onclick=async()=>{
  const k=$('mod-key').value,v=$('live-addr').value.trim();if(!v)return;
  const st=$('live-st');st.className='dim';st.textContent='Comprobando…';
- try{const q=await readKey(k,v);const K=lkOwn();K[k]=v;lkSave(K);state[k]={ok:true,q:+q.toFixed(8),t:Date.now()};await pullLive();fillBox(k)}
+ try{const D=[],q=await readKey(k,v,D);const K=lkOwn();K[k]=v;lkSave(K);state[k]={ok:true,q:+q.toFixed(8),D,t:Date.now()};await pullLive();fillBox(k)}
  catch(e){st.className='dim ko';st.textContent='No se pudo leer esa clave. Revisa que sea correcta para este activo.'}};
 $('live-del').onclick=()=>{const k=$('mod-key').value,K=lkOwn();K[k]='';lkSave(K);delete state[k];fillBox(k);renderAllData()};
 
