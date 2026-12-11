@@ -830,7 +830,7 @@ const T=(p,ms=9000)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(Error('
 /* RPC propio de Solana (opcional pero recomendado): crea en dashboard.helius.dev una clave gratis
    con «Allowed domains» = cristiancgrd13-cpu.github.io y pega aquí la URL completa.
    Los RPC públicos a veces bloquean la consulta del staking. */
-const SOL_RPC_PROPIO='';
+const SOL_RPC_PROPIO='https://mainnet.helius-rpc.com/?api-key=afada302-5c81-4d43-b715-313e0632c29b';
 const SOLR=[SOL_RPC_PROPIO,'https://solana-rpc.publicnode.com','https://api.mainnet-beta.solana.com','https://solana.drpc.org'].filter(Boolean);
 const EVM=[['https://ethereum-rpc.publicnode.com','https://1rpc.io/eth'],['https://base-rpc.publicnode.com','https://mainnet.base.org'],['https://arbitrum-one-rpc.publicnode.com','https://arb1.arbitrum.io/rpc'],['https://optimism-rpc.publicnode.com','https://mainnet.optimism.io']];
 const EVMN=['Ethereum','Base','Arbitrum','Optimism'];
