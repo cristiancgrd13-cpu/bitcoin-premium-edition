@@ -1,0 +1,19 @@
+{
+  "name": "K-Fees",
+  "short_name": "K-Fees",
+  "description": "Comisiones de Kosmara en vivo: Solana, redes EVM y THORChain.",
+  "id": "./021.html",
+  "start_url": "./021.html?app=1",
+  "scope": "./021.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "lang": "es",
+  "categories": ["finance"],
+  "icons": [
+    { "src": "kfees-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "kfees-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "kfees-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
