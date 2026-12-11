@@ -217,16 +217,20 @@ async function loadChain(c){
 async function loadEvm(){const r=await Promise.all(CH.map(c=>loadChain(c).catch(()=>Object.assign([],{err:1}))));r.fails=r.filter(x=>x.err).length;return r}
 
 /* ---- THORChain ---- */
+let thorErr='';
 async function loadThor(){
  const mk=(denom,amt)=>{const rune=/^(rune|THOR\.RUNE)$/i.test(denom);return{id:'thor:'+(rune?'rune':denom.toLowerCase()),w:'thor',sym:rune?'RUNE':denom.toUpperCase(),chain:'THORChain',amt:+amt/1e8,key:rune?'coingecko:thorchain':'',known:rune}};
+ /* Nine Realms pide identificar la app con la cabecera x-client-id */
+ const H=b=>/ninerealms/.test(b)?{headers:{'x-client-id':'kosmara-kfees'}}:{};
+ const errs=[];
  /* 1) THORNode (saldo exacto) */
- for(const b of THORN){try{const r=await TO(fetch(b+'/cosmos/bank/v1beta1/balances/'+W.thor));if(!r.ok)continue;const d=await r.json();
-  if(!Array.isArray(d.balances))continue;return d.balances.filter(x=>+x.amount>0).map(x=>mk(x.denom,x.amount))}catch(e){}}
+ for(const b of THORN){try{const r=await TO(fetch(b+'/cosmos/bank/v1beta1/balances/'+W.thor,H(b)),7000);if(!r.ok){errs.push(r.status);continue}const d=await r.json();
+  if(!Array.isArray(d.balances)){errs.push('?');continue}thorErr='';return d.balances.filter(x=>+x.amount>0).map(x=>mk(x.denom,x.amount))}catch(e){errs.push(/timeout/.test(e.message)?'t':'cors')}}
  /* 2) Midgard (respaldo). Una dirección que aún no ha recibido nada responde 404: saldo 0 */
- for(const b of MIDG){try{const r=await TO(fetch(b+'/v2/balance/'+W.thor));
-  if(r.status===404||r.status===400)return[];if(!r.ok)continue;const d=await r.json();
-  return(d.coins||[]).filter(x=>+x.amount>0).map(x=>mk(x.asset,x.amount))}catch(e){}}
- throw Error('thor')}
+ for(const b of MIDG){try{const r=await TO(fetch(b+'/v2/balance/'+W.thor,H(b)),7000);
+  if(r.status===404||r.status===400){thorErr='';return[]}if(!r.ok){errs.push(r.status);continue}const d=await r.json();
+  thorErr='';return(d.coins||[]).filter(x=>+x.amount>0).map(x=>mk(x.asset,x.amount))}catch(e){errs.push(/timeout/.test(e.message)?'t':'cors')}}
+ thorErr=errs.join(',');throw Error('thor')}
 
 /* ---- movimientos ---- */
 let TX=ld('kc_tx',{});
@@ -305,7 +309,7 @@ async function refresh(){
  const prev=ITEMS;ITEMS=[];
  if(s.status==='fulfilled'){ITEMS.push(...s.value);st.sol.msg='Actualizado'}else{ITEMS.push(...prev.filter(i=>i.w==='sol'));st.sol={err:1,msg:'Sin respuesta del RPC de Solana; reintento en 1 min.'}}
  if(e.status==='fulfilled'){e.value.forEach((x,k)=>ITEMS.push(...(x.err?prev.filter(i=>i.w==='evm'&&i.chain===CH[k].n):x)));st.evm.msg=e.value.fails?`${e.value.fails} red(es) sin respuesta este minuto`:'Actualizado';if(e.value.fails)st.evm.err=1}else{ITEMS.push(...prev.filter(i=>i.w==='evm'));st.evm={err:1,msg:'Sin respuesta de las redes EVM.'}}
- if(t.status==='fulfilled'){ITEMS.push(...t.value);st.thor.msg='Actualizado'}else{ITEMS.push(...prev.filter(i=>i.w==='thor'));st.thor={err:1,msg:'Sin respuesta de THORNode; reintento en 1 min.'}}
+ if(t.status==='fulfilled'){ITEMS.push(...t.value);st.thor.msg='Actualizado'}else{ITEMS.push(...prev.filter(i=>i.w==='thor'));st.thor={err:1,msg:'Sin respuesta de THORChain ('+thorErr+'); reintento en 1 min.'}}
  st.complete=s.status==='fulfilled'&&e.status==='fulfilled'&&t.status==='fulfilled';
  await prices(ITEMS.map(i=>i.key).filter(Boolean));
  if(s.status==='fulfilled'||e.status==='fulfilled'||t.status==='fulfilled')lastOk=Date.now();
