@@ -1,225 +1,288 @@
 <!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CoinLink BTC Edition #021</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
-        body { font-family: 'Inter', system-ui, sans-serif; }
-        .countdown { font-variant-numeric: tabular-nums; }
-    </style>
-</head>
-<body class="bg-black text-white min-h-screen flex items-center justify-center p-4">
-    <div class="max-w-md w-full text-center">
-        <h1 class="text-5xl font-bold text-amber-400 mb-1">CoinLink BTC Edition</h1>
-        <p class="text-5xl font-bold text-amber-400 mb-10">#021</p>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cobros Kosmara</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#09090b">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cobros"><meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* Panel de cobros de Kosmara: mismo estilo que Mi cartera (negro, monoespaciada, bloques con degradado). Solo lectura de direcciones públicas. */
+:root{--bt:#22d3ee;--dim:#8a8a93;--line:#2a2a30}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#09090b;color:#ececef;font:15px/1.5 'JetBrains Mono',ui-monospace,monospace;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.g{display:grid;gap:1rem;max-width:1100px;margin:auto;padding:1.1rem}
+@media(min-width:820px){.g{grid-template-columns:repeat(6,1fr)}.s2{grid-column:span 2}.s3{grid-column:span 3}.all{grid-column:1/-1}}
+@media(max-width:819px){.g>*{grid-column:1/-1}}
+.c{--tc:34,211,238;position:relative;isolation:isolate;overflow:hidden;border-radius:10px;padding:1.2rem;background:#0f0f12;border:1px solid rgba(var(--tc),.38);border-top:2px solid rgb(var(--tc));box-shadow:0 0 26px rgba(var(--tc),.12);background-image:linear-gradient(180deg,rgba(var(--tc),.24) 0%,rgba(var(--tc),.07) 45%,rgba(var(--tc),0) 78%),linear-gradient(rgba(var(--tc),.04) 1px,transparent 1px),linear-gradient(90deg,rgba(var(--tc),.04) 1px,transparent 1px);background-size:100% 100%,26px 26px,26px 26px}
+.k{color:#c8c8cf;font-weight:700;font-size:.85rem;margin-bottom:.7rem;display:flex;justify-content:space-between;gap:.5rem;align-items:baseline}
+.k>span:first-child::before{content:"> ";color:rgb(var(--tc))}
+.dim{color:var(--dim);font-size:.75rem}
+.up{color:#22d68a}.dn{color:#ff5a5a}
+.btn{background:#16161a;border:1px solid #34343c;border-radius:6px;color:#ececef;font:600 .78rem 'JetBrains Mono',monospace;padding:.5rem .8rem;cursor:pointer;min-height:36px}
+.btn:hover{background:#202026}.btn:focus-visible{outline:2px solid var(--bt);outline-offset:2px}
+a{color:rgb(var(--tc));text-decoration:none}
+</style></head>
+<body><main class="g">
 
-        <!-- 1. VALOR DEL NFC -->
-        <div class="bg-zinc-900 rounded-3xl p-8 mb-6 border border-amber-500/30">
-            <p class="text-amber-400 text-lg tracking-widest mb-3">VALOR DEL NFC</p>
-            <div class="flex items-baseline justify-center gap-3">
-                <div id="nominal" class="text-6xl font-bold text-white">100.00</div>
-                <div class="text-5xl font-bold text-amber-400">€</div>
-            </div>
-            <div id="btc-amount" class="text-3xl font-mono text-emerald-400 mt-2">0.001825 BTC</div>
-        </div>
+<style>
+.hd{display:flex;justify-content:space-between;align-items:center;gap:.8rem;flex-wrap:wrap}
+.hd h1{margin:0;font-size:1.45rem;font-weight:800;letter-spacing:-.03em}
+.hd h1 b{background:linear-gradient(90deg,#22d3ee,#a855f7);-webkit-background-clip:text;background-clip:text;color:transparent}
+.live{display:inline-flex;align-items:center;gap:.45rem;font-size:.75rem;color:var(--dim)}
+.live i{width:8px;height:8px;border-radius:50%;background:#22d68a;box-shadow:0 0 10px #22d68a;animation:pl 1.6s ease-in-out infinite}
+.live.off i{background:#ff5a5a;box-shadow:0 0 10px #ff5a5a}
+@keyframes pl{50%{opacity:.35}}
+</style>
+<header class="all hd"><h1><b>Kosmara</b> · cobros</h1><div style="display:flex;gap:.6rem;align-items:center"><span id="live" class="live"><i></i><span id="ago">cargando…</span></span><button class="btn" id="rf">Actualizar</button></div></header>
 
-        <!-- 2. EVOLUCIÓN DIARIA (scrollable 3 días visibles) -->
-        <div class="bg-zinc-900 rounded-3xl p-6 mb-6 border border-amber-500/30">
-            <p class="text-amber-400 text-sm mb-3 text-center">EVOLUCIÓN DIARIA DEL VALOR</p>
-            
-            <!-- Scroll horizontal -->
-            <div class="overflow-x-auto pb-2">
-                <div class="flex gap-4 min-w-max">
-                    <div class="bg-black/40 rounded-2xl px-5 py-4 text-center min-w-[110px]">
-                        <div class="text-xs text-zinc-400">19 Jun</div>
-                        <div class="font-mono text-lg mt-1">100.00 €</div>
-                        <div class="text-xs text-zinc-500">+0.00%</div>
-                    </div>
-                    <div class="bg-black/40 rounded-2xl px-5 py-4 text-center min-w-[110px]">
-                        <div class="text-xs text-zinc-400">20 Jun</div>
-                        <div class="font-mono text-lg mt-1">101.50 €</div>
-                        <div class="text-xs text-emerald-400">+1.50%</div>
-                    </div>
-                    <div class="bg-black/40 rounded-2xl px-5 py-4 text-center min-w-[110px]">
-                        <div class="text-xs text-zinc-400">21 Jun</div>
-                        <div class="font-mono text-lg mt-1">103.20 €</div>
-                        <div class="text-xs text-emerald-400">+1.67%</div>
-                    </div>
-                    <div class="bg-black/40 rounded-2xl px-5 py-4 text-center min-w-[110px]">
-                        <div class="text-xs text-zinc-400">22 Jun</div>
-                        <div class="font-mono text-lg mt-1">102.80 €</div>
-                        <div class="text-xs text-red-400">-0.39%</div>
-                    </div>
-                    <div class="bg-black/40 rounded-2xl px-5 py-4 text-center min-w-[110px]">
-                        <div class="text-xs text-zinc-400">23 Jun</div>
-                        <div class="font-mono text-lg mt-1 text-emerald-400">105.75 €</div>
-                        <div class="text-xs text-emerald-400">+2.87%</div>
-                    </div>
-                </div>
-            </div>
-            <p class="text-xs text-zinc-500 text-center mt-2">Desliza para ver más días →</p>
-        </div>
+<style>
+.hero{--tc:34,211,238;min-height:300px;display:flex;flex-direction:column}
+.big{font-size:clamp(2.2rem,9vw,4rem);font-weight:800;letter-spacing:-.05em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 0 30px rgba(34,211,238,.4)}
+.big i{font-style:normal;color:var(--bt);margin-left:.1em}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin-top:1rem}
+.st{background:#16161a;border:1px solid var(--line);border-radius:6px;padding:.6rem .7rem}
+.st b{display:block;font-size:1.05rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.st .dim{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.fig{position:relative;height:130px;margin-top:1rem}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.bars{display:flex;height:10px;border-radius:5px;overflow:hidden;margin-top:.9rem;background:#16161a}
+.bars span{height:100%}
+.leg{display:flex;gap:.4rem 1rem;flex-wrap:wrap;margin-top:.5rem;font-size:.72rem;color:var(--dim)}
+.leg b{font-weight:700}
+@media(max-width:600px){.stats{grid-template-columns:1fr 1fr}.stats .st:last-child{grid-column:1/-1}}
+</style>
+<section class="c all hero">
+ <div class="k"><span>Total en las wallets de cobro</span><span class="dim" id="eurx"></span></div>
+ <div class="big"><span id="tot">—</span><i>€</i></div>
+ <div class="dim" id="totusd" style="margin-top:.35rem">—</div>
+ <div class="bars" id="bars"></div><div class="leg" id="leg"></div>
+ <div class="stats">
+  <div class="st"><span class="dim" id="baselbl">Cobrado desde el inicio</span><b id="earned">—</b></div>
+  <div class="st"><span class="dim">Variación hoy</span><b id="today">—</b></div>
+  <div class="st"><span class="dim">Último cobro</span><b id="lastin">—</b></div>
+ </div>
+ <div class="fig"><svg id="chart" aria-label="Evolución del total"></svg></div>
+ <div class="dim" id="chartnote">La gráfica se va llenando mientras tengas la página abierta (guarda un punto cada 5 min en este navegador).</div>
+</section>
 
-        <!-- 3. RENDIMIENTO -->
-        <div class="bg-zinc-900 rounded-3xl p-8 mb-6 border border-amber-500/30">
-            <p class="text-zinc-400 text-sm mb-3">RENDIMIENTO</p>
-            <div id="percentage" class="text-5xl font-bold">+0.00%</div>
-        </div>
+<style>
+.w .addr{display:flex;align-items:center;gap:.5rem;margin:-.2rem 0 .8rem;flex-wrap:wrap}
+.w code{font-size:.72rem;color:#c8c8cf;background:#16161a;border:1px solid var(--line);border-radius:5px;padding:.25rem .45rem}
+.w .sub{font-size:1.6rem;font-weight:800;letter-spacing:-.03em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.row{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.6rem .75rem;margin-top:.5rem;background:#16161a;border:1px solid var(--line);border-left:3px solid rgb(var(--tc));border-radius:6px}
+.row .l{display:flex;align-items:center;gap:.55rem;min-width:0}
+.row .l>div{min-width:0}.row .l b,.row .l .dim{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .r{text-align:right;flex:none;white-space:nowrap}
+.row img{width:22px;height:22px;flex:none;border-radius:50%}
+.st2{font-size:.72rem;margin-top:.6rem;color:var(--dim)}
+.st2.err{color:#ffb35a}
+.src{font-size:.7rem;color:var(--dim);margin:.2rem 0 .7rem}
+</style>
+<section class="c s2 w" style="--tc:153,69,255"><div class="k"><span>Solana</span><a id="solx" target="_blank" rel="noopener">Solscan ↗</a></div>
+ <div class="src">Jupiter: swaps y autoswap · 0,2 % en SOL</div>
+ <div class="addr"><code id="sola"></code><button class="btn cp" data-w="sol">Copiar</button></div>
+ <div class="sub" id="solt">—</div><div id="soll"></div><div class="st2" id="sols"></div></section>
 
-        <!-- 4. PRECIO DE COMPRA + CUENTA ATRÁS -->
-        <div class="bg-zinc-900 rounded-3xl p-8 mb-8 border border-emerald-500/30">
-            <p class="text-emerald-400 text-sm mb-2">PRECIO PROMEDIO DE COMPRA</p>
-            <div class="flex items-baseline justify-center gap-3">
-                <div id="avg-buy-price" class="text-5xl font-mono text-white">100.00</div>
-                <div class="text-4xl font-bold text-amber-400">€</div>
-            </div>
-            <p id="btc-buy-price" class="text-zinc-400 text-sm mt-2">≈ -- €/BTC</p>
-            <p id="buy-date" class="text-xs text-zinc-500 mt-4">Fecha de adquisición: 19/06/2026</p>
-            
-            <!-- Cuenta atrás -->
-            <div class="mt-6 pt-6 border-t border-zinc-700">
-                <p class="text-amber-400 text-sm mb-3">Plazo de Vencimiento (3 AÑOS)</p>
-                <div id="countdown" class="countdown text-3xl font-mono text-white grid grid-cols-4 gap-2 text-center">
-                    <div><span id="years" class="text-4xl">3</span><br><span class="text-xs text-zinc-500">AÑOS</span></div>
-                    <div><span id="days" class="text-4xl">00</span><br><span class="text-xs text-zinc-500">DÍAS</span></div>
-                    <div><span id="hours" class="text-4xl">00</span><br><span class="text-xs text-zinc-500">HRS</span></div>
-                    <div><span id="minutes" class="text-4xl">00</span><br><span class="text-xs text-zinc-500">MIN</span></div>
-                </div>
-                <p class="text-red-400 text-xs mt-4">* Penalización del 30% si se vende antes de los 3 años</p>
-            </div>
-        </div>
+<section class="c s2 w" style="--tc:98,126,234"><div class="k"><span>EVM · 12 redes</span><a id="evmx" target="_blank" rel="noopener">DeBank ↗</a></div>
+ <div class="src">LI.FI y KyberSwap · 0,2 % · entre redes 0,3 %</div>
+ <div class="addr"><code id="evma"></code><button class="btn cp" data-w="evm">Copiar</button></div>
+ <div class="sub" id="evmt">—</div><div id="evml"></div><div class="st2" id="evms"></div></section>
 
-        <!-- 5. GRÁFICA BITCOIN TRADINGVIEW -->
-        <div class="bg-zinc-900 rounded-3xl p-4 mb-8 border border-amber-500/30">
-            <p class="text-amber-400 text-sm mb-3 text-center">GRÁFICA BITCOIN (TradingView - EUR)</p>
-            <div class="tradingview-widget-container">
-                <div id="tradingview-chart" style="height: 320px;"></div>
-            </div>
-        </div>
+<section class="c s2 w" style="--tc:0,204,153"><div class="k"><span>THORChain</span><a id="thorx" target="_blank" rel="noopener">Explorador ↗</a></div>
+ <div class="src">Swaps entre redes · 0,3 % en RUNE</div>
+ <div class="addr"><code id="thora"></code><button class="btn cp" data-w="thor">Copiar</button></div>
+ <div class="sub" id="thort">—</div><div id="thorl"></div><div class="st2" id="thors"></div></section>
 
-        <a href="https://cristiancgrd13-cpu.github.io/bitcoin-premium-edition/webprincipal009.html" id="main-link"
-           class="block w-full py-6 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-black font-bold text-2xl rounded-3xl transition-all mb-8">
-            Acceso a la Web
-        </a>
+<style>
+.feed .row{border-left-color:#22d68a}.feed .row.o{border-left-color:#ff5a5a}
+.tag{font-size:.65rem;padding:.1rem .4rem;border-radius:4px;background:#202026;color:#c8c8cf;margin-left:.3rem}
+.tools{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem}
+</style>
+<section class="c all feed" style="--tc:34,214,138"><div class="k"><span>Últimos movimientos</span><span class="dim">Solana y redes EVM con Blockscout</span></div>
+ <div id="feed"><div class="dim">Buscando movimientos…</div></div>
+ <div class="tools"><button class="btn" id="reset">Poner a cero «Cobrado»</button><span class="dim" style="align-self:center">Úsalo tras pasar comisiones a USDC fuera de la wallet o enviarlas a Kraken.</span></div>
+</section>
+</main>
 
-        <p class="text-amber-400 text-lg font-medium mb-6">"Invertir nunca fue tan fácil"</p>
+<script>
+{
+const W={sol:'7ZeR8DKhdDDXsYHk5oBWPvf9edAzF6cvaJBmuJsry9Uw',evm:'0xFB6db00f8Dc3909C11aE836e7D8d249869d4a154',thor:'thor15te48306vf9l354lpd2me70tezeep7aee6zg25'};
+const LOGO='https://kosmarafi.github.io/chains/';
+const SOLR=['https://solana-rpc.publicnode.com','https://api.mainnet-beta.solana.com'];
+const THORN=['https://thornode.ninerealms.com','https://thornode.thorchain.liquify.com'];
+const CH=[
+ {n:'Ethereum',lg:'ethereum',nat:'ETH',nk:'coingecko:ethereum',ll:'ethereum',rpc:['https://ethereum-rpc.publicnode.com','https://1rpc.io/eth'],bs:'https://eth.blockscout.com',ex:'https://etherscan.io'},
+ {n:'BNB Chain',lg:'bsc',nat:'BNB',nk:'coingecko:binancecoin',ll:'bsc',rpc:['https://bsc-rpc.publicnode.com','https://1rpc.io/bnb'],ex:'https://bscscan.com',tk:[['0x55d398326f99059fF775485246999027B3197955',18,'USDT'],['0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d',18,'USDC'],['0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c',18,'WBNB'],['0x2170Ed0880ac9A755fd29B2688956BD959F933F8',18,'ETH'],['0x7130d2A12B9BCbFAe4f2634d864A1Ee1Ce3Ead9c',18,'BTCB']]},
+ {n:'Base',lg:'base',nat:'ETH',nk:'coingecko:ethereum',ll:'base',rpc:['https://base-rpc.publicnode.com','https://mainnet.base.org'],bs:'https://base.blockscout.com',ex:'https://basescan.org'},
+ {n:'Arbitrum',lg:'arbitrum',nat:'ETH',nk:'coingecko:ethereum',ll:'arbitrum',rpc:['https://arbitrum-one-rpc.publicnode.com','https://arb1.arbitrum.io/rpc'],bs:'https://arbitrum.blockscout.com',ex:'https://arbiscan.io'},
+ {n:'Optimism',lg:'optimism',nat:'ETH',nk:'coingecko:ethereum',ll:'optimism',rpc:['https://optimism-rpc.publicnode.com','https://mainnet.optimism.io'],bs:'https://optimism.blockscout.com',ex:'https://optimistic.etherscan.io'},
+ {n:'Polygon',lg:'polygon',nat:'POL',nk:'coingecko:polygon-ecosystem-token',ll:'polygon',rpc:['https://polygon-bor-rpc.publicnode.com','https://polygon-rpc.com'],bs:'https://polygon.blockscout.com',ex:'https://polygonscan.com'},
+ {n:'Avalanche',lg:'avalanche',nat:'AVAX',nk:'coingecko:avalanche-2',ll:'avax',rpc:['https://avalanche-c-chain-rpc.publicnode.com','https://api.avax.network/ext/bc/C/rpc'],ex:'https://snowtrace.io',tk:[['0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E',6,'USDC'],['0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7',6,'USDT'],['0xB31f66AA3C1e785363F0875A1B74E27b85FD66c7',18,'WAVAX']]},
+ {n:'Linea',lg:'linea',nat:'ETH',nk:'coingecko:ethereum',ll:'linea',rpc:['https://linea-rpc.publicnode.com','https://rpc.linea.build'],ex:'https://lineascan.build',tk:[['0x176211869cA2b568f2A7D4EE941E073a821EE1ff',6,'USDC'],['0xA219439258ca9da29E9Cc4cE5596924745e12B93',6,'USDT']]},
+ {n:'Unichain',lg:'unichain',nat:'ETH',nk:'coingecko:ethereum',ll:'unichain',rpc:['https://mainnet.unichain.org','https://unichain-rpc.publicnode.com'],bs:'https://unichain.blockscout.com',ex:'https://uniscan.xyz'},
+ {n:'Sonic',lg:'sonic',nat:'S',nk:'coingecko:sonic-3',ll:'sonic',rpc:['https://rpc.soniclabs.com','https://sonic-rpc.publicnode.com'],ex:'https://sonicscan.org',tk:[['0x29219dd400f2Bf60E5a23d13Be72B486D4038894',6,'USDC']]},
+ {n:'HyperEVM',lg:'hyperevm',nat:'HYPE',nk:'coingecko:hyperliquid',ll:'hyperliquid',rpc:['https://rpc.hyperliquid.xyz/evm'],ex:'https://hyperevmscan.io',tk:[['0xB8CE59FC3717ada4C02eaDF9682A9e934F625ebb',6,'USDT0']]},
+ {n:'Monad',lg:'monad',nat:'MON',nk:'coingecko:monad',ll:'monad',rpc:['https://rpc.monad.xyz'],ex:'https://monadscan.com'}
+];
+const SOLKNOWN={EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v:'USDC',Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB:'USDT'};
 
-        <!-- FAQ -->
-        <div class="bg-zinc-900 rounded-3xl p-8 text-left">
-            <p class="text-amber-400 text-xl font-semibold mb-6">FAQ</p>
-            <p class="text-emerald-400 font-medium mb-4">¿Por qué invertir con nosotros?</p>
-            <ul class="space-y-4 text-zinc-300 text-sm">
-                <li class="flex gap-3"><span class="text-emerald-400">•</span> Tu liquidez 24/7 cuando lo necesites.</li>
-                <li class="flex gap-3"><span class="text-emerald-400">•</span> Transparencia, seriedad y confianza.</li>
-                <li class="flex gap-3"><span class="text-emerald-400">•</span> Respaldado con BTC real en la blockchain.</li>
-            </ul>
-        </div>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const eur=n=>(n||0).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const qty=n=>n>=1000?n.toLocaleString('es-ES',{maximumFractionDigits:2}):n>=1?n.toLocaleString('es-ES',{maximumFractionDigits:4}):n.toLocaleString('es-ES',{maximumSignificantDigits:4});
+const sgn=n=>(n>=0?'+':'−')+eur(Math.abs(n));
+const short=a=>a.slice(0,6)+'…'+a.slice(-4);
+const TO=(p,ms=9000)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(Error('timeout')),ms))]);
+const ago=t=>{const s=Math.max(0,(Date.now()-t)/1000|0);return s<60?'hace '+s+' s':s<3600?'hace '+(s/60|0)+' min':s<86400?'hace '+(s/3600|0)+' h':new Date(t).toLocaleDateString('es-ES',{day:'2-digit',month:'short'})};
 
-        <p class="text-xs text-zinc-500 mt-8">El Valor del NFC se actualiza cada 5 segundos según el precio real de Bitcoin</p>
-    </div>
+async function rpc(urls,method,params){
+ for(const u of urls){try{const r=await TO(fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})}));if(!r.ok)continue;const j=await r.json();if(j.error)continue;return j.result}catch(e){}}
+ throw Error('rpc')}
+async function getJ(urls,ms){for(const u of [].concat(urls)){try{const r=await TO(fetch(u),ms);if(r.ok)return await r.json()}catch(e){}}throw Error('get')}
+const hexN=(h,d)=>{try{return Number(BigInt(h||'0x0'))/10**d}catch(e){return 0}};
 
-    <script>
-        let fixedSats = 182500;
-        let initialInvestment = 100.00;
-        let acquisitionDate = new Date("2026-06-19T00:00:00");
-        let initialBtcPrice = 54800;
+/* ---- precios (DefiLlama, en USD) ---- */
+let PX={},eurUsd=null;
+async function prices(keys){
+ keys=[...new Set(keys.concat('coingecko:euro-coin','coingecko:ethereum','coingecko:solana','coingecko:thorchain'))];
+ for(let i=0;i<keys.length;i+=60){
+  try{const d=await getJ('https://coins.llama.fi/prices/current/'+keys.slice(i,i+60).join(','));Object.assign(PX,d.coins||{})}catch(e){}}
+ const e=PX['coingecko:euro-coin'];if(e&&e.price>.8&&e.price<1.6)eurUsd=e.price;
+ if(!eurUsd){try{const d=await getJ('https://api.coingecko.com/api/v3/simple/price?ids=euro-coin&vs_currencies=usd');eurUsd=d['euro-coin'].usd}catch(e){}}
+}
+const usdOf=it=>{const p=PX[it.key];if(p&&p.price&&(p.confidence==null||p.confidence>=.8))return p.price;return it.px||0};
+const toEur=u=>u/(eurUsd||1.08);
 
-        async function updatePrice() {
-            try {
-                const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=eur');
-                const data = await res.json();
-                const btcEur = data.bitcoin.eur || initialBtcPrice;
-                
-                const nominalEur = (fixedSats / 100000000 * btcEur).toFixed(2);
-                const btcAmount = (fixedSats / 100000000).toFixed(6);
-                
-                document.getElementById('nominal').textContent = nominalEur;
-                document.getElementById('btc-amount').textContent = btcAmount + ' BTC';
+/* ---- Solana ---- */
+async function loadSol(){
+ const a=W.sol,out=[];
+ const lam=await rpc(SOLR,'getBalance',[a]);
+ out.push({id:'sol:SOL',w:'sol',sym:'SOL',chain:'Solana',lg:'solana',amt:(lam.value||0)/1e9,key:'coingecko:solana'});
+ const m={};
+ for(const p of ['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA','TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb']){
+  try{const r=await rpc(SOLR,'getTokenAccountsByOwner',[a,{programId:p},{encoding:'jsonParsed'}]);
+   (r.value||[]).forEach(x=>{const i=x.account.data.parsed.info,u=+i.tokenAmount.uiAmountString||0;if(u>0)m[i.mint]=(m[i.mint]||0)+u})}catch(e){}}
+ Object.keys(m).forEach(mint=>out.push({id:'sol:'+mint,w:'sol',sym:SOLKNOWN[mint]||'',mint,chain:'Solana',lg:'solana',amt:m[mint],key:'solana:'+mint,known:!!SOLKNOWN[mint]}));
+ return out}
 
-                document.getElementById('avg-buy-price').textContent = initialInvestment.toFixed(2);
-                document.getElementById('btc-buy-price').textContent = `≈ ${initialBtcPrice.toLocaleString('es-ES')} €/BTC`;
+/* ---- EVM ---- */
+async function loadChain(c){
+ const a=W.evm,out=[];
+ try{const h=await rpc(c.rpc,'eth_getBalance',[a,'latest']),v=hexN(h,18);if(v>0)out.push({id:c.ll+':native',w:'evm',sym:c.nat,chain:c.n,lg:c.lg,amt:v,key:c.nk,known:true})}catch(e){out.err=1}
+ const seen=new Set();
+ if(c.bs){try{const d=await getJ(c.bs+'/api/v2/addresses/'+a+'/token-balances');
+  (Array.isArray(d)?d:[]).forEach(x=>{const t=x.token||{};if(t.type!=='ERC-20')return;const ad=(t.address_hash||t.address||'').toLowerCase(),dec=+t.decimals||18,v=Number(x.value)/10**dec;if(!ad||!(v>0))return;seen.add(ad);
+   out.push({id:c.ll+':'+ad,w:'evm',sym:t.symbol||'?',chain:c.n,lg:c.lg,amt:v,key:c.ll+':'+ad,px:+t.exchange_rate||0})})}catch(e){}}
+ if(c.tk){await Promise.all(c.tk.filter(t=>!seen.has(t[0].toLowerCase())).map(async([ad,dec,sym])=>{try{
+  const h=await rpc(c.rpc,'eth_call',[{to:ad,data:'0x70a08231'+a.slice(2).toLowerCase().padStart(64,'0')},'latest']),v=hexN(h,dec);
+  if(v>0)out.push({id:c.ll+':'+ad.toLowerCase(),w:'evm',sym,chain:c.n,lg:c.lg,amt:v,key:c.ll+':'+ad.toLowerCase(),known:true})}catch(e){}}))}
+ return out}
+async function loadEvm(){const r=await Promise.all(CH.map(c=>loadChain(c).catch(()=>Object.assign([],{err:1}))));r.fails=r.filter(x=>x.err).length;return r}
 
-                const percentageChange = ((parseFloat(nominalEur) - initialInvestment) / initialInvestment * 100).toFixed(2);
-                const percElement = document.getElementById('percentage');
-                percElement.textContent = (percentageChange >= 0 ? '+' : '') + percentageChange + '%';
-                
-                if (percentageChange >= 0) {
-                    percElement.classList.add('text-emerald-400');
-                    percElement.classList.remove('text-red-400');
-                } else {
-                    percElement.classList.add('text-red-400');
-                    percElement.classList.remove('text-emerald-400');
-                }
-            } catch(e) {
-                console.error("Error fetching price", e);
-            }
-        }
+/* ---- THORChain ---- */
+async function loadThor(){
+ const d=await getJ(THORN.map(b=>b+'/cosmos/bank/v1beta1/balances/'+W.thor));
+ return (d.balances||[]).filter(b=>+b.amount>0).map(b=>{const rune=b.denom==='rune';return{id:'thor:'+b.denom,w:'thor',sym:rune?'RUNE':b.denom.toUpperCase(),chain:'THORChain',amt:+b.amount/1e8,key:rune?'coingecko:thorchain':'',known:rune}})}
 
-        function updateCountdown() {
-            const now = new Date();
-            const maturityDate = new Date(acquisitionDate);
-            maturityDate.setFullYear(maturityDate.getFullYear() + 3);
+/* ---- movimientos ---- */
+let TX=ld('kc_tx',{});
+async function feedSol(){
+ const sigs=await rpc(SOLR,'getSignaturesForAddress',[W.sol,{limit:12}]);let n=0;
+ for(const s of sigs){if(TX['s:'+s.signature]||s.err)continue;if(n++>=6)break;
+  try{const t=await rpc(SOLR,'getTransaction',[s.signature,{encoding:'jsonParsed',maxSupportedTransactionVersion:0}]);if(!t)continue;
+   const keys=t.transaction.message.accountKeys.map(k=>k.pubkey||k),i=keys.indexOf(W.sol),ch=[],me=t.meta;
+   if(i>=0){const d=(me.postBalances[i]-me.preBalances[i])/1e9;if(Math.abs(d)>1e-9)ch.push({sym:'SOL',amt:d,key:'coingecko:solana'})}
+   const tb={};(me.preTokenBalances||[]).filter(b=>b.owner===W.sol).forEach(b=>tb[b.mint]=(tb[b.mint]||0)-(+b.uiTokenAmount.uiAmountString||0));
+   (me.postTokenBalances||[]).filter(b=>b.owner===W.sol).forEach(b=>tb[b.mint]=(tb[b.mint]||0)+(+b.uiTokenAmount.uiAmountString||0));
+   Object.keys(tb).forEach(m=>{if(Math.abs(tb[m])>1e-12)ch.push({sym:SOLKNOWN[m]||(PX['solana:'+m]||{}).symbol||short(m),amt:tb[m],key:'solana:'+m})});
+   TX['s:'+s.signature]={t:(s.blockTime||t.blockTime||0)*1000,net:'Solana',ch,url:'https://solscan.io/tx/'+s.signature}}catch(e){}}}
+let feedAt=0;
+async function feedEvm(){
+ if(Date.now()-feedAt<18e4)return;feedAt=Date.now();
+ await Promise.all(CH.filter(c=>c.bs).map(async c=>{
+  const B=c.bs+'/api/v2/addresses/'+W.evm;
+  try{const d=await getJ(B+'/token-transfers?type=ERC-20&filter=to');(d.items||[]).slice(0,10).forEach(x=>{const t=x.token||{},ad=(t.address_hash||t.address||'').toLowerCase(),dec=+((x.total||{}).decimals||t.decimals||18),v=Number((x.total||{}).value||0)/10**dec,h=x.transaction_hash||x.tx_hash;
+   if(v>0&&h)TX['e:'+h+':'+ad+':'+(x.log_index??'')]={t:Date.parse(x.timestamp),net:c.n,ch:[{sym:t.symbol||'?',amt:v,key:c.ll+':'+ad,spam:true}],url:c.ex+'/tx/'+h}})}catch(e){}
+  for(const p of ['/transactions?filter=to','/internal-transactions?filter=to']){
+   try{const d=await getJ(B+p);(d.items||[]).slice(0,10).forEach(x=>{const v=Number(x.value||0)/1e18,h=x.hash||x.transaction_hash;
+    if(v>0&&h&&String((x.to&&(x.to.hash||x.to))||'').toLowerCase()===W.evm.toLowerCase())TX['n:'+h+':'+(x.index??'')]={t:Date.parse(x.timestamp),net:c.n,ch:[{sym:c.nat,amt:v,key:c.nk}],url:c.ex+'/tx/'+h}})}catch(e){}}}))}
+function pruneTx(){const k=Object.keys(TX).sort((a,b)=>TX[b].t-TX[a].t);k.slice(80).forEach(x=>delete TX[x]);sv('kc_tx',TX)}
+function renderFeed(){
+ const L=Object.values(TX).map(x=>({...x,ch:x.ch.filter(c=>!c.spam||((PX[c.key]||{}).confidence||0)>=.8)})).filter(x=>x.ch.length).sort((a,b)=>b.t-a.t).slice(0,15);
+ const lastIn=L.find(x=>x.ch.some(c=>c.amt>0));
+ $('lastin').textContent=lastIn?ago(lastIn.t):'—';
+ if(!L.length){$('feed').innerHTML='<div class="dim">Aún no hay movimientos con precio en estas wallets.</div>';return}
+ $('feed').innerHTML=L.map(x=>{const pos=x.ch.some(c=>c.amt>0)&&!x.ch.some(c=>c.amt<0);
+  const e=x.ch.reduce((s,c)=>{const p=(PX[c.key]||{}).price||0;return s+toEur(c.amt*p)},0);
+  return `<a class="row${pos?'':' o'}" href="${esc(x.url)}" target="_blank" rel="noopener" style="color:inherit"><div class="l"><div><b>${x.ch.map(c=>`<span class="${c.amt>=0?'up':'dn'}">${c.amt>=0?'+':'−'}${qty(Math.abs(c.amt))} ${esc(c.sym)}</span>`).join(' · ')}</b><span class="dim">${esc(x.net)} · ${x.t?new Date(x.t).toLocaleString('es-ES',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):''}</span></div></div><div class="r"><b class="${e>=0?'up':'dn'}">${e?sgn(e):''}</b><span class="dim" style="display:block">${x.t?ago(x.t):''}</span></div></a>`}).join('')}
 
-            let diff = maturityDate - now;
+/* ---- pintar ---- */
+let ITEMS=[],SNAP=ld('kc_snap',[]),BASE=ld('kc_base',null),lastOk=0;
+const valE=it=>toEur(it.amt*usdOf(it));
+const shown=it=>it.known||((PX[it.key]||{}).confidence||0)>=.8&&(PX[it.key]||{}).price>0||(it.px>0&&it.w!=='evm');
+function renderWallet(w,st){
+ const L=ITEMS.filter(i=>i.w===w),vis=L.filter(shown).sort((a,b)=>valE(b)-valE(a)),hid=L.length-vis.length,t=vis.reduce((s,i)=>s+valE(i),0);
+ $(w+'t').textContent=eur(t);
+ $(w+'l').innerHTML=vis.length?vis.map(i=>{const sym=i.sym||(PX[i.key]||{}).symbol||short(i.mint||'');return `<div class="row"><div class="l">${i.lg?`<img src="${LOGO+i.lg}.svg" alt="" loading="lazy" onerror="this.remove()">`:''}<div><b>${esc(sym)}</b><span class="dim">${esc(i.chain)}</span></div></div><div class="r"><b>${eur(valE(i))}</b><span class="dim" style="display:block">${qty(i.amt)} ${esc(sym)}</span></div></div>`}).join(''):'<div class="dim">Sin saldo todavía.</div>';
+ const s=$(w+'s');s.className='st2'+(st&&st.err?' err':'');s.textContent=(st&&st.msg||'')+(hid?` · ${hid} token(s) sin precio ocultos (posible spam)`:'');
+ return t}
+const COL={sol:'#9945ff',evm:'#627eea',thor:'#00cc99'},NAME={sol:'Solana',evm:'EVM',thor:'THORChain'};
+function render(st){
+ const T={sol:renderWallet('sol',st.sol),evm:renderWallet('evm',st.evm),thor:renderWallet('thor',st.thor)},tot=T.sol+T.evm+T.thor;
+ $('tot').textContent=tot.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+ $('totusd').textContent=eurUsd?`≈ ${(tot*eurUsd).toLocaleString('es-ES',{maximumFractionDigits:2})} $`:'Tipo EUR/USD no disponible: valores en € aproximados';
+ $('eurx').textContent=eurUsd?`1 € = ${eurUsd.toFixed(4)} $`:'';
+ $('bars').innerHTML=tot?Object.keys(T).map(k=>`<span style="width:${T[k]/tot*100}%;background:${COL[k]}"></span>`).join(''):'';
+ $('leg').innerHTML=Object.keys(T).map(k=>`<span><b style="color:${COL[k]}">■ ${NAME[k]}</b> ${eur(T[k])}</span>`).join('');
+ /* cobrado: diferencia de cantidades frente al punto de partida, valorada al precio de ahora (no cuenta subidas o bajadas de precio) */
+ const vis=ITEMS.filter(shown),now={};vis.forEach(i=>now[i.id]=i.amt);
+ if(!BASE&&vis.length&&st.complete){BASE={t:Date.now(),a:now};sv('kc_base',BASE)}
+ if(BASE){let e=0;vis.forEach(i=>{e+=(i.amt-(BASE.a[i.id]||0))*toEur(usdOf(i))});
+  Object.keys(BASE.a).forEach(id=>{if(now[id]==null){const it=ITEMS.find(x=>x.id===id);if(it)e-=BASE.a[id]*valE(it)/it.amt}});
+  $('earned').textContent=sgn(e);$('earned').className=e>=0?'up':'dn';$('baselbl').textContent='Cobrado desde '+new Date(BASE.t).toLocaleDateString('es-ES',{day:'2-digit',month:'short'})}
+ if(tot>0&&st.complete){const l=SNAP[SNAP.length-1];if(!l||Date.now()-l[0]>3e5){SNAP.push([Date.now(),+tot.toFixed(2)]);if(SNAP.length>3000)SNAP=SNAP.slice(-3000);sv('kc_snap',SNAP)}}
+ const d0=new Date();d0.setHours(0,0,0,0);const f=SNAP.find(p=>p[0]>=+d0);
+ if(f&&tot>0){const v=tot-f[1];$('today').textContent=sgn(v);$('today').className=v>=0?'up':'dn'}
+ draw()}
+function draw(){
+ const s=$('chart'),Wd=s.clientWidth,H=s.clientHeight,P=SNAP;
+ if(P.length<2||!Wd){s.innerHTML=`<text x="0" y="${H/2}" fill="#8a8a93" font-size="12">Necesita al menos dos puntos (≥ 5 min).</text>`;return}
+ const t0=P[0][0],t1=P[P.length-1][0],vs=P.map(p=>p[1]),lo=Math.min(...vs),hi=Math.max(...vs),r=hi-lo||1;
+ const X=t=>(t-t0)/(t1-t0||1)*(Wd-8)+4,Y=v=>H-16-(v-lo)/r*(H-30);
+ const line=P.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
+ const lab=t=>new Date(t).toLocaleDateString('es-ES',{day:'2-digit',month:'short'});
+ s.innerHTML=`<defs><linearGradient id="gf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity=".35"/><stop offset="1" stop-color="#a855f7" stop-opacity="0"/></linearGradient></defs><path d="${line}L${X(t1)} ${H-16}L${X(t0)} ${H-16}Z" fill="url(#gf)"/><path d="${line}" fill="none" stroke="#22d3ee" stroke-width="2"/><text x="4" y="${H-2}" fill="#8a8a93" font-size="11">${lab(t0)}</text><text x="${Wd-4}" y="${H-2}" fill="#8a8a93" font-size="11" text-anchor="end">${lab(t1)}</text><text x="${Wd-4}" y="12" fill="#8a8a93" font-size="11" text-anchor="end">máx ${eur(hi)}</text>`}
+new ResizeObserver(draw).observe($('chart'));
 
-            if (diff <= 0) {
-                document.getElementById('countdown').innerHTML = `<span class="text-emerald-400">¡Madura!</span>`;
-                return;
-            }
+let busy=false;
+async function refresh(){
+ if(busy)return;busy=true;$('rf').disabled=true;const st={sol:{},evm:{},thor:{}};
+ const [s,e,t]=await Promise.allSettled([loadSol(),loadEvm(),loadThor()]);
+ const prev=ITEMS;ITEMS=[];
+ if(s.status==='fulfilled'){ITEMS.push(...s.value);st.sol.msg='Actualizado'}else{ITEMS.push(...prev.filter(i=>i.w==='sol'));st.sol={err:1,msg:'Sin respuesta del RPC de Solana; reintento en 1 min.'}}
+ if(e.status==='fulfilled'){e.value.forEach((x,k)=>ITEMS.push(...(x.err?prev.filter(i=>i.w==='evm'&&i.chain===CH[k].n):x)));st.evm.msg=e.value.fails?`${e.value.fails} red(es) sin respuesta este minuto`:'Actualizado';if(e.value.fails)st.evm.err=1}else{ITEMS.push(...prev.filter(i=>i.w==='evm'));st.evm={err:1,msg:'Sin respuesta de las redes EVM.'}}
+ if(t.status==='fulfilled'){ITEMS.push(...t.value);st.thor.msg='Actualizado'}else{ITEMS.push(...prev.filter(i=>i.w==='thor'));st.thor={err:1,msg:'Sin respuesta de THORNode; reintento en 1 min.'}}
+ st.complete=s.status==='fulfilled'&&e.status==='fulfilled'&&t.status==='fulfilled';
+ await prices(ITEMS.map(i=>i.key).filter(Boolean));
+ if(s.status==='fulfilled'||e.status==='fulfilled'||t.status==='fulfilled')lastOk=Date.now();
+ $('live').classList.toggle('off',!lastOk);
+ render(st);
+ try{await feedSol()}catch(x){}try{await feedEvm()}catch(x){}
+ const fk=Object.values(TX).flatMap(x=>x.ch.map(c=>c.key)).filter(k=>k&&!PX[k]);if(fk.length)await prices(fk);
+ pruneTx();renderFeed();busy=false;$('rf').disabled=false}
 
-            const years = Math.floor(diff / (1000 * 60 * 60 * 24 * 365.25));
-            diff -= years * (1000 * 60 * 60 * 24 * 365.25);
-            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-            diff -= days * (1000 * 60 * 60 * 24);
-            const hours = Math.floor(diff / (1000 * 60 * 60));
-            diff -= hours * (1000 * 60 * 60);
-            const minutes = Math.floor(diff / (1000 * 60));
-
-            document.getElementById('years').textContent = years;
-            document.getElementById('days').textContent = days.toString().padStart(2, '0');
-            document.getElementById('hours').textContent = hours.toString().padStart(2, '0');
-            document.getElementById('minutes').textContent = minutes.toString().padStart(2, '0');
-        }
-
-        // TradingView Chart in EUR
-        function loadTradingView() {
-            const script = document.createElement('script');
-            script.src = 'https://s3.tradingview.com/tv.js';
-            script.async = true;
-            script.onload = function() {
-                new TradingView.widget(
-                {
-                    "width": "100%",
-                    "height": "320",
-                    "symbol": "BINANCE:BTCEUR",
-                    "interval": "60",
-                    "timezone": "Etc/UTC",
-                    "theme": "dark",
-                    "style": "1",
-                    "locale": "es",
-                    "toolbar_bg": "#1f2937",
-                    "enable_publishing": false,
-                    "hide_top_toolbar": false,
-                    "hide_legend": true,
-                    "save_image": false,
-                    "container_id": "tradingview-chart"
-                }
-                );
-            };
-            document.head.appendChild(script);
-        }
-
-        window.onload = () => {
-            updatePrice();
-            updateCountdown();
-            loadTradingView();
-            setInterval(updatePrice, 5000);
-            setInterval(updateCountdown, 30000);
-        };
-    </script>
-</body>
-</html>
+$('sola').textContent=short(W.sol);$('evma').textContent=short(W.evm);$('thora').textContent=short(W.thor);
+$('solx').href='https://solscan.io/account/'+W.sol;$('evmx').href='https://debank.com/profile/'+W.evm;$('thorx').href='https://thorchain.net/address/'+W.thor;
+document.querySelectorAll('.cp').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(W[b.dataset.w]);b.textContent='Copiada'}catch(e){b.textContent='No se pudo'}setTimeout(()=>b.textContent='Copiar',1500)});
+$('rf').onclick=refresh;
+$('reset').onclick=()=>{if(!confirm('¿Poner a cero «Cobrado» desde ahora?'))return;const a={};ITEMS.filter(shown).forEach(i=>a[i.id]=i.amt);BASE={t:Date.now(),a};sv('kc_base',BASE);render({sol:{},evm:{},thor:{}})};
+setInterval(()=>{$('ago').textContent=lastOk?'en vivo · '+ago(lastOk):'sin conexión'},1000);
+setInterval(()=>{if(!document.hidden)refresh()},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastOk>6e4)refresh()});
+renderFeed();refresh();
+}
+</script>
+</body></html>
