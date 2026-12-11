@@ -856,14 +856,22 @@ const splBal=async(a,mint)=>{const r=await rpc(SOLR,'getTokenAccountsByOwner',[a
 const AAVE_API='https://api.v3.aave.com/graphql';
 let aaveMk=null;
 async function gql(q,v){const r=await T(fetch(AAVE_API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query:q,variables:v||{}})}),12000);const j=await r.json();if(!r.ok||j.errors||!j.data)throw Error('aave');return j.data}
-async function aaveEth(user){
+async function ethUsd(){try{const r=await T(fetch('https://api.binance.com/api/v3/ticker/price?symbol=ETHUSDT'));const d=await r.json();return +d.price||0}catch(e){return 0}}
+async function aaveEth(user,D){
  if(!aaveMk){const c=await gql('query{chains{chainId}}');
   const ids=c.chains.map(x=>+x.chainId).filter(Number.isFinite);
   const m=await gql('query{markets(request:{chainIds:['+ids.join(',')+']}){address chain{chainId}}}');
   aaveMk=m.markets.filter(x=>/^0x[0-9a-fA-F]{40}$/.test(x.address)).map(x=>'{address:"'+x.address+'",chainId:'+(+x.chain.chainId)+'}').join(',')}
  if(!/^0x[0-9a-fA-F]{40}$/.test(user))throw Error('addr');
- const u=await gql('query{userSupplies(request:{markets:['+aaveMk+'],user:"'+user+'"}){market{name chain{name}} currency{symbol} balance{amount{value}}}}');
- return u.userSupplies.filter(x=>/^W?ETH$/i.test(x.currency.symbol)).map(x=>({v:+x.balance.amount.value||0,sym:x.currency.symbol,chain:x.market.chain.name,market:x.market.name})).filter(x=>x.v>0)}
+ const u=await gql('query{userSupplies(request:{markets:['+aaveMk+'],user:"'+user+'"}){market{name chain{name}} currency{symbol} balance{amount{value} usd}}}');
+ const L=u.userSupplies||[],out=[];let px=0;
+ for(const x of L){const sym=x.currency.symbol||'',amt=+x.balance.amount.value||0,usd=+x.balance.usd||0;if(!(amt>0))continue;
+  if(/^W?ETH$/i.test(sym))out.push({v:amt,sym:sym.toUpperCase(),chain:x.market.chain.name,market:x.market.name});
+  /* ETH en staking líquido (wstETH, weETH, rsETH, ezETH, cbETH, rETH…): se pasa a ETH por su valor en $ */
+  else if(/ETH/i.test(sym)&&usd>0){if(!px)px=await ethUsd();if(px)out.push({v:usd/px,sym,chain:x.market.chain.name,market:x.market.name})}
+  else D.push(x.market.chain.name+': '+nq(amt)+' '+sym+' en Aave ('+x.market.name+') · no es ETH, no suma')}
+ if(!L.length)D.push('La API de Aave no ve depósitos en esta wallet');
+ return out}
 const STK_LS='portfolio_stake_cache_v1';
 const stkCache=()=>{try{return JSON.parse(localStorage.getItem(STK_LS))||{}}catch(e){return{}}};
 const READ={
@@ -874,8 +882,9 @@ const READ={
   D.push(a.slice(0,6)+'…: '+nq(q)+' BTC');return q},
  eth:async(a,D)=>{let s=0;const d='0x70a08231'+a.slice(2).toLowerCase().padStart(64,'0'),done=EVM.map(()=>new Set());
   /* 1) Depósitos en Aave desde la API oficial de Aave: todas las redes y mercados */
-  let api=null;try{api=await aaveEth(a)}catch(e){}
-  if(api){api.forEach(x=>{s+=x.v;D.push(x.chain+': '+nq(x.v)+' '+x.sym+' en Aave ('+x.market+')')})}
+  let api=null,apiOk=false;try{api=await aaveEth(a,D);apiOk=true}catch(e){}
+  if(api){api.forEach(x=>{s+=x.v;D.push(x.chain+': '+nq(x.v)+(x.sym==='WETH'||x.sym==='ETH'?' ETH':' ETH en '+x.sym)+' en Aave ('+x.market+')')})}
+  if(api&&!api.length)api=null; /* si la API no ve ETH, se busca también token a token */
   for(let i=0;i<EVM.length;i++){const n=big(await rpc(EVM[i],'eth_getBalance',[a,'latest']),18);s+=n;if(n>0)D.push(EVMN[i]+': '+nq(n)+' ETH');
    for(const t of (api?ETH_TOK[i].slice(0,1):ETH_TOK[i])){const v=big(await rpc(EVM[i],'eth_call',[{to:t,data:d},'latest']),18);done[i].add(t.toLowerCase());s+=v;if(v>0)D.push(EVMN[i]+': '+nq(v)+(t===ETH_TOK[i][0]?' WETH':' ETH en Aave'))}}
   let bok=0;
@@ -886,7 +895,7 @@ const READ={
     let raw;try{raw=BigInt(x.value||'0')}catch(e){continue}if(raw<=0n)continue;
     if(/^(wa|stk)/.test(sym)&&ix>=0)raw=await unwrap(EVM[ix],ad,raw);
     const v=Number(raw)/10**(+t.decimals||18);s+=v;D.push(n+': '+nq(v)+' '+sym+(sym==='WETH'?'':/^stk/.test(sym)?' (staking Aave)':' (Aave)'))}}catch(e){}}));
-  D.push((api?'Aave leído con su API oficial':'API de Aave sin respuesta: Aave buscado solo en las redes de arriba')+' · exploradores '+bok+'/'+BSCOUT.length);
+  D.push((apiOk?'API de Aave: respondió':'API de Aave sin respuesta: Aave buscado solo en las redes de arriba')+' · exploradores '+bok+'/'+BSCOUT.length);
   return s},
  /* SOL libre + SOL en staking nativo (cuentas de stake cuya autoridad de retiro es esta wallet) */
  sol:async(a,D)=>{const own=(await rpc(SOLR,'getBalance',[a])).value/1e9;let stk;
